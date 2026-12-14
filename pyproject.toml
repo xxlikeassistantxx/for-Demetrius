@@ -1,0 +1,57 @@
+[build-system]
+requires = ["setuptools>=61", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "partscribe"
+version = "0.1.0"
+description = "Turn a recording into sheet music for violin (or another instrument), using open-source AI models."
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Benjamin" }]
+# Basic Pitch (the transcription model) only ships TensorFlow builds for Python 3.10 and 3.11.
+requires-python = ">=3.10,<3.12"
+keywords = ["music", "transcription", "sheet music", "violin", "musicxml", "midi", "basic-pitch"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Topic :: Multimedia :: Sound/Audio :: Analysis",
+    "Intended Audience :: End Users/Desktop",
+]
+dependencies = [
+    "basic-pitch>=0.4,<0.5",
+    "music21>=9.1",
+    "verovio>=4.0",
+    "librosa>=0.10",
+    "soundfile>=0.12",
+    # TensorFlow 2.14/2.15 (pulled in by basic-pitch) crashes on NumPy 2.
+    "numpy>=1.23,<2",
+    # resampy (a basic-pitch dependency) still imports pkg_resources, removed in setuptools 81.
+    "setuptools<81",
+]
+
+[project.optional-dependencies]
+# Isolate one instrument or the vocals from a full mix before transcribing (large download: PyTorch).
+separate = ["demucs>=4.0.1"]
+# Browser demo (app.py).
+web = ["gradio>=4.0"]
+dev = ["pytest>=7"]
+
+[project.scripts]
+partscribe = "partscribe.cli:main"
+partscribe-web = "partscribe.web:main"
+
+[project.urls]
+Homepage = "https://github.com/xxlikeassistantxx/for-Demetrius"
+Issues = "https://github.com/xxlikeassistantxx/for-Demetrius/issues"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["slow: runs the real transcription model (needs the full install)"]
+filterwarnings = ["ignore::DeprecationWarning", "ignore::UserWarning"]
