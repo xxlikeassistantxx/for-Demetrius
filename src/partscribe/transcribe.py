@@ -31,6 +31,20 @@ def _quiet():
         root.setLevel(old)
 
 
+_MODEL = None
+
+
+def _model():
+    """Load Basic Pitch once and reuse it (saves a few seconds per file in the app)."""
+    global _MODEL
+    if _MODEL is None:
+        from basic_pitch import ICASSP_2022_MODEL_PATH
+        from basic_pitch.inference import Model
+
+        _MODEL = Model(ICASSP_2022_MODEL_PATH)
+    return _MODEL
+
+
 def transcribe(
     audio_path: Path,
     onset_threshold: float = 0.5,
@@ -44,12 +58,11 @@ def transcribe(
     bends) is saved there too, which is handy for importing into a DAW.
     """
     with _quiet():
-        from basic_pitch import ICASSP_2022_MODEL_PATH
         from basic_pitch.inference import predict
 
         _, midi, events = predict(
             str(audio_path),
-            ICASSP_2022_MODEL_PATH,
+            _model(),
             onset_threshold=onset_threshold,
             frame_threshold=frame_threshold,
             minimum_note_length=min_note_ms,

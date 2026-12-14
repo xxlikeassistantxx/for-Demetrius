@@ -1,13 +1,14 @@
 [build-system]
-requires = ["setuptools>=61", "wheel"]
+requires = ["setuptools>=77", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "partscribe"
-version = "0.1.0"
+version = "0.2.0"
 description = "Turn a recording into sheet music for violin (or another instrument), using open-source AI models."
 readme = "README.md"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [{ name = "Benjamin" }]
 # Basic Pitch (the transcription model) only ships TensorFlow builds for Python 3.10 and 3.11.
 requires-python = ">=3.10,<3.12"
@@ -16,7 +17,6 @@ classifiers = [
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
-    "License :: OSI Approved :: MIT License",
     "Operating System :: OS Independent",
     "Topic :: Multimedia :: Sound/Audio :: Analysis",
     "Intended Audience :: End Users/Desktop",
@@ -31,18 +31,20 @@ dependencies = [
     "numpy>=1.23,<2",
     # resampy (a basic-pitch dependency) still imports pkg_resources, removed in setuptools 81.
     "setuptools<81",
+    # the app
+    "fastapi>=0.110",
+    "uvicorn>=0.27",
+    "python-multipart>=0.0.9",
 ]
 
 [project.optional-dependencies]
 # Isolate one instrument or the vocals from a full mix before transcribing (large download: PyTorch).
 separate = ["demucs>=4.0.1"]
-# Browser demo (app.py).
-web = ["gradio>=4.0"]
-dev = ["pytest>=7"]
+dev = ["pytest>=7", "httpx>=0.27"]
 
 [project.scripts]
 partscribe = "partscribe.cli:main"
-partscribe-web = "partscribe.web:main"
+partscribe-app = "partscribe.cli:app_main"
 
 [project.urls]
 Homepage = "https://github.com/xxlikeassistantxx/for-Demetrius"
@@ -50,6 +52,9 @@ Issues = "https://github.com/xxlikeassistantxx/for-Demetrius/issues"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+partscribe = ["webapp/*", "webapp/fonts/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

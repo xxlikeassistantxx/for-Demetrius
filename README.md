@@ -2,188 +2,147 @@
 
 **Turn a recording into sheet music for the instrument you play.**
 
-Give partscribe an audio file and it writes out a part for violin (or 18 other
-instruments): a MusicXML file you can open in MuseScore, a MIDI file, and a
-preview of the score. It uses free, open-source AI models and runs on
-your own computer.
+Drop in a recording, choose an instrument, and partscribe writes the part. You
+get a score you can print, a file you can edit in MuseScore, and playback so you
+can check it by ear. It runs on your own computer with free, open-source AI
+models, and your recordings never leave it.
 
-![Ode to Joy, transcribed for violin](docs/example-violin.svg)
-
-*Above: partscribe's output for a test recording of "Ode to Joy" with chords
-playing underneath. It pulled out the melody, found the key and tempo, and
-wrote it for violin with no manual edits. One mistake is visible: the half note
-in bar 4 came out as two quarter notes. Expect to fix a few things like that
-yourself.*
+![The partscribe app showing a finished violin part](docs/app-result.png)
 
 ---
 
-## What it does
+## Get started (no coding needed)
 
-```
-your recording
-   │
-   ├─ (optional) Demucs ──────── isolates vocals / bass / guitar / piano / "other"
-   │
-   ├─ Basic Pitch ────────────── listens for notes (pitch, start, end, loudness)
-   │
-   ├─ clean-up ───────────────── removes overtone "ghost" notes, keeps the melody
-   │                             line, moves it into your instrument's range
-   │
-   ├─ beat tracking ──────────── follows the performer's tempo, snaps notes to a grid
-   │
-   └─ music21 + Verovio ──────── key signature, bar lines, transposition → sheet music
-```
+**1. Download.** [Download partscribe (ZIP)](https://github.com/xxlikeassistantxx/for-Demetrius/archive/refs/heads/main.zip)
+and unzip it anywhere, such as your Documents folder.
 
-You get, in the output folder:
+**2. Double-click the Start file for your computer.**
 
-| file | what it's for |
-|---|---|
-| `song.violin.musicxml` | the sheet music; open it in [MuseScore](https://musescore.org) (free) to edit, play back, print |
-| `song.violin-page1.svg` | a quick preview; open it in any web browser |
-| `song.violin.mid` | the cleaned-up part as MIDI |
-| `song.violin.raw.mid` | everything the model heard, unedited (handy in a DAW) |
-| `song.violin.pdf` | with `--pdf`, if MuseScore is installed |
+| Computer | Start file | The first time |
+|---|---|---|
+| Windows | `Start-Windows.bat` | If Windows says *"Windows protected your PC"*, choose **More info**, then **Run anyway**. |
+| Mac | `Start-Mac.command` | Right-click it, choose **Open**, then **Open** again. macOS asks this once for downloaded files. |
+| Linux | `start-linux.sh` | Run `./start-linux.sh` in a terminal. |
 
-## Install
+**3. Wait for the first setup.** The first start downloads what partscribe needs
+(about 1 GB) and takes 5 to 15 minutes. After that it starts in seconds. The app
+opens in your web browser by itself.
 
-You need **Python 3.10 or 3.11**. (Basic Pitch, the transcription model, doesn't
-support newer Pythons yet.) Check with `python --version`. If you have a newer
-one, install 3.11 from [python.org](https://www.python.org/downloads/) alongside it.
+**4. Make sheet music.** Drop a recording in, choose who's going to play it, and
+select **Make sheet music**. When it's done, choose **Print or save as PDF**, or
+**Download** to get the files.
 
-```bash
-# make a separate environment (recommended)
-python3.11 -m venv .venv
-source .venv/bin/activate          # Windows: .venv\Scripts\activate
+To quit, select **Quit** in the app or close the Start window. Your sheet music
+is saved in a `partscribe` folder inside your Documents folder.
 
-# install partscribe
-pip install "partscribe @ git+https://github.com/xxlikeassistantxx/for-Demetrius.git"
-```
+## Using the app
 
-Optional extras:
+![Starting a new transcription](docs/app-new.png)
 
-```bash
-# pull one instrument or the vocals out of a full song (large download: PyTorch)
-pip install "partscribe[separate] @ git+https://github.com/xxlikeassistantxx/for-Demetrius.git"
+- **One instrument or a full song.** For a solo or someone singing, keep *One
+  instrument or voice*. For a song with a band, choose *A full song* and pick
+  the part you want, such as the sung melody or the bass line.
+- **19 instruments.** Strings, woodwinds, brass, guitar, piano and voice. Parts
+  for transposing instruments (clarinet, trumpet, saxophones, horn) come out in
+  their own key, ready to read.
+- **Check it by ear.** Play your recording and the sheet music's playback side
+  by side.
+- **Not quite right?** Change the instrument or settings and redo it from the
+  same recording, without uploading it again. Each version stays in your library.
+- **Works on phones and tablets**, with light and dark modes.
 
-# the browser demo
-pip install "partscribe[web] @ git+https://github.com/xxlikeassistantxx/for-Demetrius.git"
-```
-
-MP3, WAV, FLAC and OGG work out of the box. For M4A/AAC, install
-[ffmpeg](https://ffmpeg.org/download.html).
-
-## Use it
-
-```bash
-partscribe my-recording.wav                       # violin part (the default)
-partscribe my-recording.wav -i cello              # cello part
-partscribe song.mp3 --stem vocals                 # violin part of the sung melody
-partscribe song.mp3 -i flute --stem other         # flute part from the backing instruments
-partscribe song.mp3 -i piano --stem piano         # piano part, both hands
-partscribe reel.wav --bpm 112 --pickup 1          # steady tempo, one-beat pickup
-partscribe tune.wav --key "Bb" --title "My Tune"  # set the key and title yourself
-partscribe --list-instruments
-```
-
-Results go into a `partscribe-output/` folder (change it with `-o`).
-
-### Instruments
+### What you can download
 
 | | |
 |---|---|
-| Strings | `violin`, `viola`, `cello`, `double-bass` |
-| Woodwinds | `flute`, `oboe`, `clarinet` (B♭), `bassoon`, `alto-sax`, `tenor-sax` |
-| Brass | `trumpet` (B♭), `horn` (F), `trombone`, `tuba` |
-| Other | `guitar`, `bass-guitar`, `ukulele`, `piano`, `voice` |
-
-Transposing instruments (clarinet, trumpet, saxes, horn) are written in their
-own key automatically, so a clarinetist can read the part as is. If the music
-sits too high or low for your instrument, partscribe moves it by octaves and
-tells you.
-
-### Options
-
-| option | what it does |
-|---|---|
-| `-i, --instrument` | instrument to write for (default `violin`) |
-| `--stem` | first isolate `vocals`, `other`, `bass`, `guitar`, `piano` or `drums` from a full mix (needs `[separate]`) |
-| `--demucs-model` | e.g. `htdemucs_ft`: cleaner separation, about 4× slower |
-| `--chords` | allow chords / double stops instead of a single line (capped at what the instrument can play: 2 for strings, 6 for guitar) |
-| `--bpm` | use a steady tempo instead of following the recording |
-| `--time` | time signature, e.g. `3/4` (default `4/4`) |
-| `--pickup` | beats before the first downbeat, e.g. `1` |
-| `--grid` | shortest note: `8` (eighths) or `16` (sixteenths, default) |
-| `--key` | key signature, e.g. `D`, `Bb`, `F#m` (default: detected) |
-| `--octave` | move everything by N octaves instead of choosing automatically |
-| `--no-fold` | leave notes outside the instrument's range where they are |
-| `--onset-threshold` | raise it (e.g. `0.6`) if you get extra notes, lower it if notes are missing |
-| `--title`, `--composer` | printed on the score |
-| `--pdf` | also make a PDF (needs MuseScore installed) |
+| **Print or save as PDF** | A clean copy of the score. Choose your printer, or choose *Save as PDF*. |
+| **Sheet music for MuseScore** (.musicxml) | Opens in [MuseScore](https://musescore.org) (free), Sibelius, Finale and Dorico, where you can fix notes, add bowings and dynamics, or transpose. |
+| **MIDI of the part** (.mid) | For any music app or DAW. |
+| **All files as a .zip** | Everything above, plus page images and the playback audio. |
+| **Raw transcription** (.mid) | Every note the model heard, before clean-up. |
 
 ## Tips for good results
 
-- **A clean recording of one instrument or voice works best.** A full band
-  mix is much harder; use `--stem` to listen to just one part first.
-- **For a song's melody, try `--stem vocals`.** Singing a tune and transcribing
-  it works too.
-- **If the rhythm looks wrong, give it the tempo:** `--bpm 96`. If the bar lines
-  are off by a beat, use `--pickup`.
-- **Rhythms too busy?** `--grid 8` snaps to eighth notes. **Very fast runs?**
-  `--grid 32`.
-- **Too many notes?** `--onset-threshold 0.6`. **Missing notes?** `--onset-threshold 0.4`.
+- **A clean recording of one instrument or voice works best.** For a full band
+  recording, choose *A full song* and pick one part.
+- **For a song's melody, pick "The sung melody".** Singing or humming a tune
+  works too.
+- **If the rhythm looks wrong**, open *More options* and set a steady tempo. If
+  the bar lines come out a beat early, set a pickup.
+- **Stray notes?** Move *Note sensitivity* toward fewer notes. **Missing
+  notes?** Move it toward more.
 
 ## What it can't do (yet)
 
-Automatic transcription is still an open research problem, so treat the output
+Automatic transcription is still an open research problem, so treat the result
 as a first draft.
 
-- Expect wrong notes in dense or noisy recordings, octave mix-ups, and held
+- Expect some wrong notes in dense or noisy recordings, octave mix-ups, and held
   notes that get split in two.
-- Rhythm is snapped to a grid, so triplets and swing come out as straight
-  notes, and rubato gets squared off.
+- Rhythm is snapped to a grid, so triplets and swing come out as straight notes,
+  and rubato gets squared off.
 - It doesn't write dynamics, bowings, fingerings, slurs or articulations.
-- Bar lines start at the first note unless you use `--pickup`.
-- Separating a part from a full mix (`--stem`) is good but not perfect. Bleed
-  from other instruments shows up as extra notes.
+- Pulling one part out of a full song is good but not perfect. Bleed from other
+  instruments shows up as extra notes.
 
-## Browser demo
+## Put it online for free
+
+You can host partscribe on [Hugging Face Spaces](https://huggingface.co/spaces)
+so anyone can use it in a browser without installing anything. This repository
+must be **public** first.
+
+1. Create a free Hugging Face account, then a new **Space** with the **Docker** SDK
+   (blank template).
+2. Upload the two files from the [`space/`](space/) folder: `README.md` and `Dockerfile`.
+3. Wait for it to build (around 10 minutes the first time).
+
+The online version keeps each visitor's transcriptions private to their browser,
+deletes uploads after a day, and accepts recordings up to 10 minutes long.
+
+## Command line
+
+Everything the app does is also available from a terminal. Install with Python
+3.10 or 3.11 (Basic Pitch doesn't support newer versions yet):
 
 ```bash
-pip install "partscribe[web] @ git+https://github.com/xxlikeassistantxx/for-Demetrius.git"
-partscribe-web
+python3.11 -m venv .venv && source .venv/bin/activate     # Windows: .venv\Scripts\activate
+pip install "partscribe[separate] @ git+https://github.com/xxlikeassistantxx/for-Demetrius.git"
+
+partscribe app                                    # open the app in your browser
+partscribe tune.wav                               # violin part (the default)
+partscribe tune.wav -i cello                      # cello part
+partscribe song.mp3 --stem vocals                 # part from the sung melody of a full song
+partscribe song.mp3 -i piano --stem piano         # piano part, both hands
+partscribe reel.wav --bpm 112 --pickup 1          # steady tempo, one-beat pickup
+partscribe --list-instruments
+partscribe --help                                 # every option
 ```
 
-Then open the link it prints (usually http://127.0.0.1:7860).
-
-![The browser demo](docs/web-demo.png)
-
-### Put it online for free (Hugging Face Spaces)
-
-1. Make a free account at [huggingface.co](https://huggingface.co) and create a
-   new **Space** with the **Gradio** SDK.
-2. Upload the three files from this repo's [`space/`](space/) folder
-   (`README.md`, `app.py`, `requirements.txt`).
-3. Wait a few minutes for it to build. Anyone can then use it from a browser.
-
-The free CPU tier handles short clips fine. Full songs with `--stem` work, but
-they're slow.
+Drop `[separate]` for a smaller install without full-song support. Results go
+into `partscribe-output/`: `.musicxml`, `.mid`, `.raw.mid`, an `.svg` preview
+per page, and a PDF with `--pdf` if MuseScore is installed.
 
 ## How it works
 
-- **[Basic Pitch](https://github.com/spotify/basic-pitch)** (Spotify, Apache-2.0)
-  turns audio into notes. It's small, fast, works on most instruments and the
-  voice, and runs on a CPU.
-- **[Demucs](https://github.com/adefossez/demucs)** (Meta, MIT) splits a mix into
-  vocals, drums, bass and the rest (or 6 stems including guitar and piano).
-- **Clean-up** (`arrange.py`): drops quiet "ghost" notes that are really
-  overtones of a louder note, keeps the top line for single-note instruments,
-  and picks the octave that fits your instrument best.
-- **Timing** (`timing.py`): librosa's beat tracker finds the beats, which are
-  then lined up with the note onsets the model found. Notes are placed by beat
-  rather than by clock time, so tempo changes don't throw the rhythm off.
-- **[music21](https://github.com/cuthbertLab/music21)** (BSD-3-Clause) handles key
-  detection, spelling (B♭ vs A♯), transposition and MusicXML.
-  **[Verovio](https://www.verovio.org)** (LGPL-3.0) draws the preview.
+```
+recording
+   ├─ Demucs (optional) ───────── isolates vocals, bass, guitar, piano or other instruments
+   ├─ Basic Pitch ─────────────── listens for notes: pitch, start, end, loudness
+   ├─ clean-up ────────────────── drops overtone "ghost" notes, keeps the melody line,
+   │                              fits the instrument's range
+   ├─ beat tracking ───────────── follows the performer's tempo, snaps notes to a grid
+   └─ music21 + Verovio ───────── key, spelling, bar lines, transposition, engraving
+```
+
+- **[Basic Pitch](https://github.com/spotify/basic-pitch)** (Spotify, Apache-2.0) turns audio into notes.
+- **[Demucs](https://github.com/adefossez/demucs)** (Meta, MIT) separates a mix into parts.
+- **[librosa](https://librosa.org)** (ISC) finds the beat, which is then lined up with the note onsets.
+- **[music21](https://github.com/cuthbertLab/music21)** (BSD-3-Clause) writes the MusicXML.
+- **[Verovio](https://www.verovio.org)** (LGPL-3.0) draws the pages.
+- The app is a small [FastAPI](https://fastapi.tiangolo.com) server (`server.py`, `jobs.py`)
+  with a plain HTML/CSS/JavaScript interface (`src/partscribe/webapp/`), no build step.
+  It uses the Instrument Sans and Instrument Serif typefaces and the treble clef
+  from the Leipzig music font, all under the SIL Open Font License.
 
 ## A note on copyright
 
@@ -199,8 +158,8 @@ git clone https://github.com/xxlikeassistantxx/for-Demetrius.git
 cd for-Demetrius
 python3.11 -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
-pytest                                  # includes one real end-to-end transcription
-python examples/make_demo_audio.py --backing && partscribe ode_to_joy.wav
+pytest                          # includes real end-to-end transcriptions through the CLI and the app
+partscribe app                  # run the app from your checkout
 ```
 
 Ideas and pull requests are welcome, especially better rhythm handling (triplets,
@@ -208,5 +167,5 @@ swing), bowing marks, and real recordings that partscribe gets wrong.
 
 ## License
 
-MIT. See [LICENSE](LICENSE). The models and libraries it uses keep their own
-licenses (listed above).
+MIT. See [LICENSE](LICENSE). The models, libraries and fonts it uses keep their
+own licenses (listed above).

@@ -1,4 +1,0 @@
-partscribe[web] @ git+https://github.com/xxlikeassistantxx/for-Demetrius.git
-# Lets visitors pick vocals / bass / guitar / piano out of a full song.
-# Delete this line for a much faster, smaller build.
-demucs>=4.0.1

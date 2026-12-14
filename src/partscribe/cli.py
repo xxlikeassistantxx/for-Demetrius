@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from pathlib import Path
 
@@ -11,6 +12,7 @@ from .instruments import INSTRUMENTS, midi_name
 
 EXAMPLES = """\
 examples:
+  partscribe app                               open the app in your browser (easiest)
   partscribe tune.wav                          violin part from a solo recording
   partscribe song.mp3 --stem vocals            violin part of the sung melody
   partscribe song.mp3 -i flute --stem other    flute part from the instruments
@@ -74,7 +76,34 @@ def list_instruments() -> None:
         print(f"{inst.key:<13} {rng:<18} {inst.max_voices}")
 
 
+def app_main(argv: list[str] | None = None) -> int:
+    """`partscribe app`: start the app and open it in the browser."""
+    p = argparse.ArgumentParser(prog="partscribe app", description="Open the partscribe app in your browser.")
+    p.add_argument("--port", type=int, default=int(os.environ.get("PORT", 7860)))
+    p.add_argument("--host", default=None, help="default 127.0.0.1 (0.0.0.0 with --public)")
+    p.add_argument("--no-browser", action="store_true", help="don't open a browser window")
+    p.add_argument("--public", action="store_true",
+                   help="run as a shared online service (no shared library, files deleted after a day)")
+    p.add_argument("--library", help="folder to keep your transcriptions in")
+    args = p.parse_args(argv)
+    try:
+        from .server import serve
+    except ImportError as e:
+        print(f"error: the app needs a few more packages ({e.name}). Reinstall partscribe.", file=sys.stderr)
+        return 2
+    host = args.host or ("0.0.0.0" if args.public else "127.0.0.1")
+    try:
+        serve(host, args.port, open_browser=not args.no_browser and not args.public,
+              public=args.public, library=Path(args.library) if args.library else None)
+    except KeyboardInterrupt:
+        pass
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] == "app":
+        return app_main(argv[1:])
     args = build_parser().parse_args(argv)
     if args.list_instruments:
         list_instruments()

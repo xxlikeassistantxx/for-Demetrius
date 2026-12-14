@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>partscribe</title>
+<meta name="description" content="Turn a recording into sheet music for your instrument.">
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="clef" viewBox="-1 -1083 647 1738"><path transform="scale(1,-1)" d="M441 -245c-23 -4 -48 -6 -76 -6c-59 0 -102 7 -130 20c-88 42 -150 93 -187 154c-26 44 -43 103 -48 176c0 6 -1 13 -1 19c0 54 15 111 45 170c29 57 65 106 110 148s96 85 153 127c-3 16 -8 46 -13 92c-4 43 -5 73 -5 89c0 117 16 172 69 257c34 54 64 82 89 82 c21 0 43 -30 69 -92s39 -115 41 -159v-15c0 -109 -21 -162 -67 -241c-13 -20 -63 -90 -98 -118c-13 -9 -25 -19 -37 -29l31 -181c8 1 18 2 28 2c58 0 102 -12 133 -35c59 -43 92 -104 98 -184c1 -7 1 -15 1 -22c0 -123 -87 -209 -181 -248c8 -57 17 -110 25 -162 c5 -31 6 -58 6 -80c0 -30 -5 -53 -14 -70c-35 -64 -88 -99 -158 -103c-5 0 -11 -1 -16 -1c-37 0 -72 10 -108 27c-50 24 -77 59 -80 105v11c0 29 7 55 20 76c18 28 45 42 79 44h6c49 0 93 -42 97 -87v-9c0 -51 -34 -86 -105 -106c17 -24 51 -36 102 -36c62 0 116 43 140 85 c9 16 13 41 13 74c0 20 -1 42 -5 67c-8 53 -18 106 -26 159zM461 939c-95 0 -135 -175 -135 -286c0 -24 2 -48 5 -71c50 39 92 82 127 128c40 53 60 100 60 140v8c-4 53 -22 81 -55 81h-2zM406 119l54 -326c73 25 110 78 110 161c0 7 0 15 -1 23c-7 95 -57 142 -151 142h-12 zM382 117c-72 -2 -128 -47 -128 -120v-7c2 -46 43 -99 75 -115c-3 -2 -7 -5 -10 -10c-70 33 -116 88 -123 172v11c0 68 44 126 88 159c23 17 49 29 78 36l-29 170c-21 -13 -52 -37 -92 -73c-50 -44 -86 -84 -109 -119c-45 -69 -67 -130 -67 -182v-13c5 -68 35 -127 93 -176 s125 -73 203 -73c25 0 50 3 75 9c-19 111 -36 221 -54 331z"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"/></symbol>
+    <symbol id="i-print" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M7 9V4h10v5M7 17H5a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-2M7 14h10v6H7z"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M3 7a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M9.6 9.3a2.5 2.5 0 1 1 3.6 2.3c-.8.4-1.2 1-1.2 1.9M12 17h.01"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    <symbol id="i-power" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 3v8M7.5 6.2a7 7 0 1 0 9 0"/></symbol>
+    <symbol id="i-note" viewBox="0 0 24 24"><path d="M10 17.5a3 3 0 1 1-2-2.8V4l10-2v12.5a3 3 0 1 1-2-2.8V6.1l-6 1.2z"/></symbol>
+  </defs>
+</svg>
+
+<header class="topbar">
+  <button class="btn btn-quiet menu-toggle" id="menu-toggle" aria-controls="rail" aria-expanded="false">
+    <svg><use href="#i-menu"/></svg><span class="visually-hidden">Library</span>
+  </button>
+  <a class="brand" href="#/" aria-label="partscribe home">
+    <svg viewBox="-120 -1130 1040 1830" aria-hidden="true">
+      <g stroke="currentColor" stroke-width="34" opacity=".5">
+        <path d="M-120 250H920M-120 0H920M-120 -250H920M-120 -500H920M-120 -750H920"/>
+      </g>
+      <use href="#clef" x="-1" y="-1083" width="647" height="1738" style="fill: var(--rosin)"/>
+    </svg>
+    <span>partscribe</span>
+  </a>
+  <div class="spacer"></div>
+  <button class="btn btn-quiet" id="help-btn"><svg><use href="#i-help"/></svg><span class="btn-label">Help</span></button>
+  <button class="btn btn-quiet" id="quit-btn" hidden><svg><use href="#i-power"/></svg><span class="btn-label">Quit</span></button>
+</header>
+
+<div class="shell">
+  <nav class="rail" id="rail" aria-label="Library">
+    <a class="btn btn-primary" href="#/"><svg><use href="#i-plus"/></svg>New transcription</a>
+    <h2 id="lib-heading">Library</h2>
+    <ul class="library" id="library" aria-labelledby="lib-heading"></ul>
+    <p class="library-empty" id="library-empty" hidden>Your transcriptions will show up here.</p>
+    <div class="rail-foot" id="rail-foot"></div>
+  </nav>
+  <div class="scrim" id="scrim" hidden></div>
+  <main class="main" id="main" tabindex="-1">
+    <div class="loading"><div class="spinner"></div>Loading partscribe</div>
+  </main>
+</div>
+
+<div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+
+<dialog id="help">
+  <div class="dlg-head"><h2>How partscribe works</h2>
+    <button class="btn btn-quiet" data-close>Close</button></div>
+  <div class="dlg-body">
+    <p>Add a recording, choose the instrument you want to play it on, and partscribe listens for the notes and writes them out as sheet music. It usually takes under a minute.</p>
+    <h3>Getting good results</h3>
+    <ul>
+      <li>A clear recording of one instrument or one voice works best.</li>
+      <li>For a song with a band, choose <b>A full song</b> and pick the part you want, such as the sung melody.</li>
+      <li>If the rhythm looks off, open <b>More options</b> and type in the tempo. If the bar lines are a beat early, set a pickup.</li>
+      <li>Too many stray notes? Move <b>Note sensitivity</b> toward fewer notes. Notes missing? Move it toward more.</li>
+      <li>Treat the result as a first draft. Listen to the playback next to your recording to spot anything to fix.</li>
+    </ul>
+    <h3>What you can download</h3>
+    <ul>
+      <li><b>Print or save as PDF</b> opens a clean copy of the score. Choose your printer, or choose Save as PDF.</li>
+      <li><b>Sheet music for MuseScore</b> (.musicxml) opens in MuseScore, which is free, and in Sibelius, Finale and Dorico. Use it to fix notes, add bowings and dynamics, and transpose.</li>
+      <li><b>MIDI</b> (.mid) plays in any music app or DAW.</li>
+      <li><b>All files as a .zip</b> bundles all of the above with the page images and playback audio.</li>
+      <li><b>Raw transcription</b> is every note the model heard before clean-up, for use in a DAW.</li>
+    </ul>
+    <h3>Supported recordings</h3>
+    <p>MP3, WAV, FLAC, OGG and M4A, up to <span id="help-limit">500 MB</span>.</p>
+    <h3 id="help-where-h">Where your files are</h3>
+    <p id="help-where">Everything stays on this computer.</p>
+  </div>
+</dialog>
+
+<dialog id="confirm">
+  <div class="dlg-head"><h2 id="confirm-title">Delete this transcription?</h2></div>
+  <div class="dlg-body"><p id="confirm-text">The sheet music, playback and your copy of the recording will be removed from the library.</p></div>
+  <div class="dlg-actions">
+    <button class="btn" data-close value="cancel">Keep it</button>
+    <button class="btn btn-primary" id="confirm-ok" value="ok">Delete</button>
+  </div>
+</dialog>
+
+<script src="/static/app.js" defer></script>
+</body>
+</html>
