@@ -56,8 +56,35 @@ def _slug(text: str) -> str:
     return s or "score"
 
 
+STEP_LABELS = {
+    "separate": "Isolating the part you picked",
+    "transcribe": "Listening for notes",
+    "beats": "Finding the beat",
+    "notation": "Writing the sheet music",
+    "render": "Drawing the pages",
+}
+
+
+def steps_for(opts: Options) -> list[str]:
+    """The steps a run will go through, in order."""
+    steps = ["separate"] if opts.stem else []
+    steps += ["transcribe", "beats", "notation"]
+    if opts.svg or opts.pdf:
+        steps.append("render")
+    return steps
+
+
 def run(audio_path: Path | str, out_dir: Path | str, opts: Options,
-        log: Callable[[str], None] = print) -> Result:
+        log: Callable[[str], None] = print,
+        on_step: Optional[Callable[[str], None]] = None) -> Result:
+    """Do the whole job. ``log`` gets human-readable messages; ``on_step`` gets
+    step keys (see STEP_LABELS) as each step starts."""
+
+    def step(key: str, message: str) -> None:
+        if on_step:
+            on_step(key)
+        log(message)
+
     audio_path = Path(audio_path)
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -74,14 +101,24 @@ def run(audio_path: Path | str, out_dir: Path | str, opts: Options,
         res.warnings.append(f"{inst.name} plays one note at a time, so --chords was ignored.")
         polyphonic = False
 
+    # 0. Formats like M4A need decoding first on computers without ffmpeg.
+    from .audio_io import ensure_readable
+
+    try:
+        readable = ensure_readable(audio_path, out_dir)
+    except Exception:
+        raise RuntimeError("partscribe can't read that file. Use an audio file such as "
+                           "MP3, WAV, FLAC, OGG or M4A.")
+    decoded = readable if readable != audio_path else None
+
     # 1. Optional: isolate one part of the mix.
-    source = audio_path
+    source = readable
     if opts.stem:
         from .separate import separate
 
         stem_path = out_dir / f"{_slug(audio_path.stem)}.{opts.stem}.wav"
-        log(f"Separating the '{opts.stem}' track with Demucs (this can take a few minutes)...")
-        source = separate(audio_path, opts.stem, stem_path,
+        step("separate", f"Separating the '{opts.stem}' track with Demucs (this can take a few minutes)...")
+        source = separate(readable, opts.stem, stem_path,
                           model_name=opts.demucs_model, device=opts.device)
         if opts.keep_stem:
             res.files["stem"] = stem_path
@@ -89,7 +126,7 @@ def run(audio_path: Path | str, out_dir: Path | str, opts: Options,
     # 2. Audio -> notes.
     from .transcribe import track_beats, transcribe
 
-    log("Listening for notes with Basic Pitch...")
+    step("transcribe", "Listening for notes with Basic Pitch...")
     raw_midi = Path(f"{base}.raw.mid")
     notes = transcribe(source, opts.onset_threshold, opts.frame_threshold,
                        opts.min_note_ms, raw_midi_path=raw_midi)
@@ -97,31 +134,36 @@ def run(audio_path: Path | str, out_dir: Path | str, opts: Options,
     if opts.stem and not opts.keep_stem:
         Path(source).unlink(missing_ok=True)
     if not notes:
-        raise RuntimeError("No notes were found. Is the file silent, or mostly drums?")
+        raise RuntimeError("No notes were found in this recording. If several instruments are playing, "
+                           "isolate one part first (A full song in the app, --stem on the command line). "
+                           "If it's very quiet, try a louder recording.")
 
     # 3. Clean up: drop blips and overtone ghosts, keep the melody line.
     notes = arrange.remove_overtones(arrange.clean(notes))
     if not polyphonic:
         notes = arrange.extract_melody(notes)
     if not notes:
-        raise RuntimeError("Only very short or very quiet notes were found. "
-                           "Try a louder or cleaner recording, or --onset-threshold 0.4.")
+        raise RuntimeError("Only very short or very quiet notes were found. Try a louder or cleaner "
+                           "recording, or move Note sensitivity toward More notes "
+                           "(--onset-threshold 0.4 on the command line).")
 
     # 4. Seconds -> beats -> grid.
-    log("Finding the beat...")
-    beats = track_beats(audio_path, notes, opts.bpm)
+    step("beats", "Finding the beat...")
+    beats = track_beats(readable, notes, opts.bpm)
+    if decoded is not None:
+        decoded.unlink(missing_ok=True)
     from .timing import notes_to_beats, tempo_of
 
     bpm = opts.bpm or tempo_of(beats)
     res.bpm = bpm
     bar = meter.TimeSignature(opts.time_signature).barDuration.quarterLength
     notes = notes_to_beats(notes, beats, beats_per_bar=bar, pickup=opts.pickup)
-    step = 4.0 / opts.subdivision
-    notes = arrange.quantize(notes, step)
+    grid = 4.0 / opts.subdivision
+    notes = arrange.quantize(notes, grid)
     if polyphonic:
         notes = arrange.limit_polyphony(notes, inst.max_voices)
     else:
-        notes = arrange.make_monophonic(notes, step)
+        notes = arrange.make_monophonic(notes, grid)
 
     # 5. Fit the instrument's range.
     notes, shift = arrange.fit_range(notes, inst.low, inst.high, opts.octave, opts.fold)
@@ -137,7 +179,7 @@ def run(audio_path: Path | str, out_dir: Path | str, opts: Options,
     res.highest = midi_name(max(n.pitch for n in notes))
 
     # 6. Notation.
-    log("Writing the sheet music...")
+    step("notation", "Writing the sheet music...")
     from .score import build_score, export
 
     score, k = build_score(notes, inst, bpm=bpm, time_signature=opts.time_signature,
@@ -152,6 +194,8 @@ def run(audio_path: Path | str, out_dir: Path | str, opts: Options,
     # 7. Pictures of the score.
     from .render import render_pdf, render_svg
 
+    if opts.svg or opts.pdf:
+        step("render", "Drawing the pages...")
     if opts.svg:
         try:
             res.svg_pages = render_svg(musicxml, base)
