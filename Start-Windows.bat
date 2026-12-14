@@ -2,10 +2,17 @@
 setlocal
 title partscribe
 rem partscribe launcher for Windows. Double-click this file.
-rem The first run installs everything into a private folder here (.venv), which
+rem The first run installs everything into %LOCALAPPDATA%\partscribe, which
 rem takes 5 to 15 minutes. Later runs start in a few seconds.
 cd /d "%~dp0"
 set "PATH=%USERPROFILE%\.local\bin;%USERPROFILE%\.cargo\bin;%PATH%"
+
+rem Windows lets you open a file inside a ZIP without extracting it. That can't work here.
+if not exist "pyproject.toml" goto :not_extracted
+
+rem Keep the Python setup in a short folder: some packages have very long file
+rem paths that fail to install inside a deep Downloads folder.
+set "VENV=%LOCALAPPDATA%\partscribe\venv"
 
 rem 1. uv: a small, official helper that downloads the right Python and packages.
 where uv >nul 2>nul
@@ -21,8 +28,8 @@ if errorlevel 1 goto :no_uv
 rem 2. Install partscribe the first time, and again whenever it's been updated.
 for /f "delims=" %%H in ('powershell -NoProfile -Command "(Get-FileHash pyproject.toml).Hash + (Get-FileHash src\partscribe\__init__.py).Hash"') do set "WANT=%%H"
 set "HAVE="
-if exist ".venv\.partscribe-installed" set /p HAVE=<".venv\.partscribe-installed"
-if not exist ".venv\Scripts\partscribe.exe" goto :install
+if exist "%VENV%\.partscribe-installed" set /p HAVE=<"%VENV%\.partscribe-installed"
+if not exist "%VENV%\Scripts\partscribe.exe" goto :install
 if not "%HAVE%"=="%WANT%" goto :install
 goto :run
 
@@ -31,11 +38,11 @@ echo.
 echo   Setting up partscribe. The first time, this downloads about 1 GB and takes 5 to 15 minutes.
 echo   Later starts are quick.
 echo.
-uv venv --python 3.11 --allow-existing .venv
+uv venv --python 3.11 --allow-existing "%VENV%"
 if errorlevel 1 goto :failed
-uv pip install --python .venv\Scripts\python.exe ".[separate]"
+uv pip install --python "%VENV%\Scripts\python.exe" ".[separate]"
 if errorlevel 1 goto :failed
->".venv\.partscribe-installed" echo %WANT%
+>"%VENV%\.partscribe-installed" echo %WANT%
 
 rem 3. Run it.
 :run
@@ -43,9 +50,17 @@ echo.
 echo   Starting partscribe. Your browser will open in a moment.
 echo   Keep this window open while you use partscribe. Close it to quit.
 echo.
-".venv\Scripts\partscribe.exe" app
+"%VENV%\Scripts\partscribe.exe" app
 if errorlevel 1 goto :failed
 exit /b 0
+
+:not_extracted
+echo.
+echo   partscribe needs to be unzipped first.
+echo   Close this window, right-click the ZIP file you downloaded, choose "Extract All",
+echo   then open the extracted folder and double-click Start-Windows.bat there.
+pause
+exit /b 1
 
 :no_uv
 echo.

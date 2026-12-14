@@ -33,7 +33,10 @@ const DEFAULTS = {
   pickup: null, subdivision: 16, key: "auto", sensitivity: 0.5, title: "", composer: "",
 };
 
-const state = { info: null, jobs: [], known: {}, libTimer: null, jobTimer: null, newFile: null };
+const state = {
+  info: null, jobs: [], known: {}, libTimer: null, jobTimer: null, newFile: null,
+  libBusy: false, libAgain: false, objectUrl: null, closeMenus: null,
+};
 
 /* ---------- helpers ---------- */
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -130,7 +133,18 @@ function forgetId(id) {
 
 /* ---------- library rail ---------- */
 async function refreshLibrary() {
+  // Only one refresh at a time. Overlapping calls used to start extra polling
+  // loops that piled up the longer the app stayed open.
+  if (state.libBusy) { state.libAgain = true; return; }
+  state.libBusy = true;
   clearTimeout(state.libTimer);
+  try { await loadLibrary(); } finally {
+    state.libBusy = false;
+    if (state.libAgain) { state.libAgain = false; refreshLibrary(); }
+  }
+}
+
+async function loadLibrary() {
   let jobs = [];
   try {
     const ids = myIds();
@@ -175,6 +189,7 @@ function currentJobId() {
 }
 function route() {
   clearTimeout(state.jobTimer);
+  state.closeMenus = null;
   closeRail();
   const id = currentJobId();
   renderLibrary();
@@ -351,7 +366,9 @@ function renderNew() {
     recBody.replaceChildren(drop);
   }
   function drawChosen(file) {
+    if (state.objectUrl) URL.revokeObjectURL(state.objectUrl); // free the previous preview
     const url = URL.createObjectURL(file);
+    state.objectUrl = url;
     const audio = h("audio", { controls: true, preload: "metadata", src: url });
     const meta = h("span", { class: "size" }, fmtSize(file.size));
     audio.addEventListener("loadedmetadata", () => { if (isFinite(audio.duration)) meta.textContent = `${fmtDuration(audio.duration)} long, ${fmtSize(file.size)}`; });
@@ -539,6 +556,7 @@ function resultActions(job) {
       h("a", { role: "menuitem", href: `/api/jobs/${id}/download/${k}`, download: "" }, h("b", {}, label), h("small", {}, desc)))));
   const btn = h("button", { class: "btn", "aria-haspopup": "menu", "aria-expanded": "false" }, icon("i-download"), "Download", icon("i-down"));
   const close = () => { list.hidden = true; btn.setAttribute("aria-expanded", "false"); };
+  state.closeMenus = (e) => { if (!list.contains(e.target)) close(); };
   btn.addEventListener("click", (e) => {
     e.stopPropagation();
     const open = list.hidden;
@@ -546,7 +564,6 @@ function resultActions(job) {
     if (open) list.querySelector("a").focus();
   });
   list.addEventListener("click", close);
-  document.addEventListener("click", (e) => { if (!list.contains(e.target)) close(); });
   list.addEventListener("keydown", (e) => {
     const links = [...list.querySelectorAll("a")];
     const i = links.indexOf(document.activeElement);
@@ -655,6 +672,9 @@ function closeRail() {
   $("#menu-toggle").setAttribute("aria-expanded", "false");
 }
 function setupChrome() {
+  // One document-wide handler closes whichever menu is open (adding one per page
+  // view leaked a listener every time a result was opened).
+  document.addEventListener("click", (e) => { if (state.closeMenus) state.closeMenus(e); });
   $("#menu-toggle").addEventListener("click", () => {
     const open = !document.body.classList.contains("rail-open");
     document.body.classList.toggle("rail-open", open);

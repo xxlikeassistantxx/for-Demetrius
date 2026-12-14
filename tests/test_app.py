@@ -42,7 +42,7 @@ def _wait(client, job_id, timeout=180):
 @pytest.fixture(scope="module")
 def client(tmp_path_factory):
     app = create_app(tmp_path_factory.mktemp("library"))
-    with TestClient(app) as c:
+    with TestClient(app, base_url="http://127.0.0.1:7860") as c:
         yield c
 
 
@@ -104,6 +104,31 @@ def test_bad_input(client):
     assert r.status_code == 400 and "kazoo" in r.json()["error"]
     assert client.get("/api/jobs/" + "0" * 32).status_code == 404
     assert client.get("/api/jobs/../../etc").status_code == 404
+
+
+def test_m4a_upload_without_ffmpeg(client):
+    """Phones record M4A. PyAV decodes it even where ffmpeg isn't installed."""
+    import av
+    import numpy as np
+
+    buf = io.BytesIO()
+    y = make_demo_audio.render(bpm=100).astype(np.float32)
+    with av.open(buf, "w", format="mp4") as out:
+        stream = out.add_stream("aac", rate=make_demo_audio.SR)
+        stream.layout = "mono"
+        frame = av.AudioFrame.from_ndarray(y.reshape(1, -1), format="flt", layout="mono")
+        frame.sample_rate = make_demo_audio.SR
+        for packet in stream.encode(frame):
+            out.mux(packet)
+        for packet in stream.encode(None):
+            out.mux(packet)
+    r = client.post("/api/jobs", files={"file": ("voice memo.m4a", buf.getvalue(), "audio/mp4")},
+                    data={"options": json.dumps({"instrument": "flute"})})
+    assert r.status_code == 200, r.text
+    assert r.json()["input"] == "input.wav"
+    job = _wait(client, r.json()["id"])
+    assert job["state"] == "done", job.get("error")
+    assert job["result"]["note_count"] >= 28
 
 
 def test_public_mode_hides_library(tmp_path):

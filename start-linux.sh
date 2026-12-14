@@ -15,6 +15,8 @@ fail() {
   exit 1
 }
 
+[ -f pyproject.toml ] || fail "this file needs the rest of the partscribe folder next to it. Unzip the whole download first."
+
 # 1. uv: a small, official helper that downloads the right Python and packages.
 export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
 if ! command -v uv >/dev/null 2>&1; then

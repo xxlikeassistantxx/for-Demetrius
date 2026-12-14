@@ -20,9 +20,20 @@ and unzip it anywhere, such as your Documents folder.
 
 | Computer | Start file | The first time |
 |---|---|---|
-| Windows | `Start-Windows.bat` | If Windows says *"Windows protected your PC"*, choose **More info**, then **Run anyway**. |
-| Mac | `Start-Mac.command` | Right-click it, choose **Open**, then **Open** again. macOS asks this once for downloaded files. |
+| Windows | `Start-Windows.bat` | Unzip first (right-click the ZIP, **Extract All**). If Windows shows a warning, choose **More info**, then **Run anyway**. |
+| Mac | `Start-Mac.command` | See below. |
 | Linux | `start-linux.sh` | Run `./start-linux.sh` in a terminal. |
+
+**On a Mac, the first time:** macOS blocks files downloaded from the internet
+that aren't from the App Store or a registered developer.
+
+1. Double-click `Start-Mac.command`. When macOS says it can't be opened, choose **Done**.
+2. Open **System Settings**, then **Privacy & Security**. Scroll to the bottom and
+   click **Open Anyway** next to *Start-Mac.command*, then confirm.
+3. If Terminal asks to access your Documents or Downloads folder, choose **Allow**.
+
+If that doesn't work, open **Terminal** (in Applications > Utilities), type `bash `
+(with a space), drag `Start-Mac.command` into the window, and press Return.
 
 **3. Wait for the first setup.** The first start downloads what partscribe needs
 (about 1 GB) and takes 5 to 15 minutes. After that it starts in seconds. The app
@@ -60,6 +71,15 @@ is saved in a `partscribe` folder inside your Documents folder.
 | **MIDI of the part** (.mid) | For any music app or DAW. |
 | **All files as a .zip** | Everything above, plus page images and the playback audio. |
 | **Raw transcription** (.mid) | Every note the model heard, before clean-up. |
+
+## Privacy and security
+
+- The app runs only on your computer and only answers your own browser. It
+  ignores requests from other websites, so a web page you visit can't start,
+  delete or read your transcriptions.
+- Recordings and sheet music stay in your `partscribe` folder until you delete them.
+- In the online version, each visitor's transcriptions are visible only to their
+  own browser and are deleted after a day.
 
 ## Tips for good results
 

@@ -22,11 +22,16 @@ import zipfile
 from pathlib import Path
 from typing import Optional
 
+from urllib.parse import urlsplit
+from urllib.request import urlopen
+
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response, StreamingResponse
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import __version__
+from .audio_io import clean_suffix, convert_to_wav, duration as audio_duration, soundfile_duration
 from .jobs import JobManager, instruments_payload, options_from_dict
 
 WEBAPP = Path(__file__).parent / "webapp"
@@ -41,12 +46,34 @@ DOWNLOADS = {
 }
 
 
+LOCAL_HOSTS = {"127.0.0.1", "localhost", "[::1]", "::1"}
+MAX_PENDING_PUBLIC = 12
+
+
+def _writable(folder: Path) -> bool:
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        probe = folder / ".partscribe-write-test"
+        probe.write_text("ok")
+        probe.unlink()
+        return True
+    except OSError:
+        return False
+
+
 def default_library() -> Path:
+    """Documents/partscribe, or home/partscribe if Documents can't be used.
+
+    On a Mac, the Terminal needs permission to use the Documents folder; if the
+    person says no, we fall back instead of failing to start.
+    """
     env = os.environ.get("PARTSCRIBE_LIBRARY")
     if env:
         return Path(env).expanduser()
     docs = Path.home() / "Documents"
-    return (docs if docs.is_dir() else Path.home()) / "partscribe"
+    if docs.is_dir() and _writable(docs / "partscribe"):
+        return docs / "partscribe"
+    return Path.home() / "partscribe"
 
 
 def _safe_name(text: str) -> str:
@@ -55,18 +82,23 @@ def _safe_name(text: str) -> str:
 
 
 def _audio_duration(path: Path) -> Optional[float]:
-    try:
-        import soundfile as sf
+    return audio_duration(path)
 
-        return float(sf.info(str(path)).duration)
-    except Exception:
-        pass
-    try:
-        import librosa
 
-        return float(librosa.get_duration(path=str(path)))
-    except Exception:
-        return None
+def _host_name(host_header: str) -> str:
+    host = host_header.strip().lower()
+    if host.startswith("["):  # IPv6 literal, e.g. [::1]:7860
+        return host.split("]")[0] + "]"
+    return host.rsplit(":", 1)[0] if ":" in host else host
+
+
+def _csp(public: bool, kind: str) -> str:
+    frames = "'self' https://huggingface.co https://*.hf.space" if public else "'none'"
+    if kind == "svg":  # score pages: never run anything inside them
+        return "default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:"
+    return ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+            "img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; "
+            f"connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors {frames}")
 
 
 def create_app(library: Optional[Path] = None, public: bool = False) -> FastAPI:
@@ -76,10 +108,47 @@ def create_app(library: Optional[Path] = None, public: bool = False) -> FastAPI:
     max_minutes = 10 if public else None
     stems_available = importlib.util.find_spec("demucs") is not None
 
-    app = FastAPI(title="partscribe", version=__version__, docs_url=None, redoc_url=None)
+    app = FastAPI(title="partscribe", version=__version__, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.jobs = jobs
     app.state.server = None
+    app.state.library = library
     app.mount("/static", StaticFiles(directory=WEBAPP), name="static")
+
+    @app.middleware("http")
+    async def guard(request: Request, call_next):
+        """Keep other websites out.
+
+        - Host check (local app only): stops "DNS rebinding", where a web page
+          points its own domain at 127.0.0.1 to read your library.
+        - Origin check on anything that changes data: stops other websites from
+          quietly starting, deleting or quitting things in the background.
+        """
+        def deny(msg: str, code: int = 403) -> JSONResponse:
+            return JSONResponse({"error": msg}, status_code=code)
+
+        host = request.headers.get("host", "")
+        if not public and _host_name(host) not in LOCAL_HOSTS:
+            return deny("partscribe only answers requests from this computer.")
+        if request.method not in ("GET", "HEAD", "OPTIONS"):
+            origin = request.headers.get("origin")
+            site = request.headers.get("sec-fetch-site")
+            if site == "cross-site" or (origin is not None and urlsplit(origin).netloc.lower() != host.lower()):
+                return deny("That request came from another website, so partscribe ignored it.")
+            length = request.headers.get("content-length")
+            if length and length.isdigit() and int(length) > (max_mb + 2) * 1024 * 1024:
+                return deny(f"That file is over {max_mb} MB. Trim it or use a compressed format like MP3.", 413)
+        response = await call_next(request)
+        kind = "svg" if response.headers.get("content-type", "").startswith("image/svg") else "page"
+        response.headers.setdefault("Content-Security-Policy", _csp(public, kind))
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        if not public:
+            response.headers.setdefault("X-Frame-Options", "DENY")
+        return response
+
+    @app.exception_handler(RequestValidationError)
+    async def bad_request(_: Request, exc: RequestValidationError) -> JSONResponse:
+        return JSONResponse({"error": "That request wasn't in the form partscribe expects."}, status_code=400)
 
     def job_or_404(job_id: str) -> dict:
         try:
@@ -91,9 +160,13 @@ def create_app(library: Optional[Path] = None, public: bool = False) -> FastAPI:
         if public:
             raise HTTPException(403, "Not available in the online version.")
 
+    index_html = (WEBAPP / "index.html").read_text(encoding="utf-8").replace("{{VERSION}}", __version__)
+
     @app.get("/", include_in_schema=False)
-    def index() -> FileResponse:
-        return FileResponse(WEBAPP / "index.html", headers={"Cache-Control": "no-cache"})
+    def index() -> HTMLResponse:
+        # The version in the script and style URLs makes browsers fetch fresh
+        # copies after an update instead of mixing old and new files.
+        return HTMLResponse(index_html, headers={"Cache-Control": "no-cache"})
 
     @app.get("/api/info")
     def info() -> dict:
@@ -135,10 +208,15 @@ def create_app(library: Optional[Path] = None, public: bool = False) -> FastAPI:
 
         if file is None or not file.filename:
             raise HTTPException(400, "Choose a recording first.")
-        suffix = Path(file.filename).suffix.lower()
-        fd, tmp_name = tempfile.mkstemp(suffix=suffix or ".audio")
+        if public and jobs.pending() >= MAX_PENDING_PUBLIC:
+            raise HTTPException(503, "partscribe is busy right now. Try again in a few minutes, "
+                                     "or install it on your computer to skip the line.")
+        source_name = Path(file.filename.replace("\\", "/")).name[:200] or "recording"
+        suffix = clean_suffix(source_name)
+        fd, tmp_name = tempfile.mkstemp(suffix=suffix)
         os.close(fd)
         tmp = Path(tmp_name)
+        converted: Optional[Path] = None
         size = 0
         try:
             with tmp.open("wb") as fh:
@@ -149,14 +227,29 @@ def create_app(library: Optional[Path] = None, public: bool = False) -> FastAPI:
                     fh.write(chunk)
             duration = _audio_duration(tmp)
             if duration is None:
-                raise HTTPException(400, "partscribe can't read that file. Use an audio file such as MP3, WAV, FLAC or OGG.")
+                raise HTTPException(400, "partscribe can't read that file. Use an audio file such as MP3, WAV, FLAC, OGG or M4A.")
             if duration < 0.5:
                 raise HTTPException(400, "That recording is too short to transcribe.")
             if max_minutes and duration > max_minutes * 60:
                 raise HTTPException(400, f"The online version takes recordings up to {max_minutes} minutes. Trim it, or install partscribe on your computer for longer pieces.")
-            return jobs.create(tmp, Path(file.filename).name, opts, duration)
+            stored, stored_name = tmp, source_name
+            if not soundfile_duration(tmp):
+                # e.g. M4A from a phone: decode it once here so every later step,
+                # and the browser's player, can read it.
+                converted = tmp.with_suffix(".wav")
+                try:
+                    convert_to_wav(tmp, converted)
+                except Exception:
+                    raise HTTPException(400, "partscribe can't read that file. Use an audio file such as MP3, WAV, FLAC, OGG or M4A.")
+                stored, stored_name = converted, source_name
+                job = jobs.create(stored, stored_name, opts, duration, input_suffix=".wav")
+            else:
+                job = jobs.create(stored, stored_name, opts, duration)
+            return job
         finally:
             tmp.unlink(missing_ok=True)
+            if converted is not None:
+                converted.unlink(missing_ok=True)
 
     @app.get("/api/jobs/{job_id}")
     def get_job(job_id: str) -> dict:
@@ -296,6 +389,35 @@ def _open_path(path: Path) -> None:
             subprocess.Popen([opener, str(path)])
 
 
+def _running_instance(library: Path) -> Optional[str]:
+    """URL of a partscribe already serving this library, if there is one."""
+    marker = library / ".partscribe-running.json"
+    try:
+        info = json.loads(marker.read_text(encoding="utf-8"))
+        url = info["url"]
+        with urlopen(f"{url}/api/info", timeout=1.5) as r:
+            data = json.loads(r.read().decode("utf-8"))
+        if data.get("library") and Path(data["library"]) == library:
+            return url
+    except Exception:
+        return None
+    return None
+
+
+def _open_when_ready(url: str, host: str, port: int, timeout: float = 60) -> None:
+    """Open the browser once the server actually answers, not on a guess."""
+    import time
+
+    end = time.time() + timeout
+    while time.time() < end:
+        try:
+            with socket.create_connection((host, port), timeout=0.5):
+                break
+        except OSError:
+            time.sleep(0.25)
+    webbrowser.open(url)
+
+
 def _free_port(host: str, start: int) -> int:
     for port in range(start, start + 50):
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
@@ -311,18 +433,40 @@ def serve(host: str = "127.0.0.1", port: int = 7860, open_browser: bool = True,
           public: bool = False, library: Optional[Path] = None) -> None:
     import uvicorn
 
+    library = Path(library) if library else default_library()
+    marker = library / ".partscribe-running.json"
     if not public:
+        existing = _running_instance(library)
+        if existing:
+            # Double-clicking Start twice shouldn't run two copies on one library.
+            print(f"\n  partscribe is already running at {existing}. Opening it in your browser.\n")
+            if open_browser:
+                webbrowser.open(existing)
+            return
         port = _free_port(host, port)
     app = create_app(library, public=public)
     config = uvicorn.Config(app, host=host, port=port, log_level="warning")
     server = uvicorn.Server(config)
     app.state.server = server
-    url = f"http://{'127.0.0.1' if host in ('0.0.0.0', '::') else host}:{port}"
+    local_host = "127.0.0.1" if host in ("0.0.0.0", "::") else host
+    url = f"http://{local_host}:{port}"
 
     if not public:
+        try:
+            marker.write_text(json.dumps({"url": url, "pid": os.getpid()}), encoding="utf-8")
+        except OSError:
+            pass
         print(f"\n  partscribe is running at {url}")
         print(f"  Your sheet music is saved in {app.state.jobs.root}")
         print("  Keep this window open while you use the app. Close it (or press Ctrl+C) to quit.\n")
     if open_browser:
-        threading.Timer(1.5, lambda: webbrowser.open(url)).start()
-    server.run()
+        threading.Thread(target=_open_when_ready, args=(url, local_host, port), daemon=True).start()
+    try:
+        server.run()
+    finally:
+        if not public:
+            try:
+                if json.loads(marker.read_text(encoding="utf-8")).get("pid") == os.getpid():
+                    marker.unlink()
+            except (OSError, ValueError):
+                pass

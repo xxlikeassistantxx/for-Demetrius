@@ -30,6 +30,12 @@ def separate(
     """Save just ``stem`` (e.g. "vocals") from ``audio_path`` to ``out_path`` (WAV)."""
     if stem not in STEMS:
         raise ValueError(f"Unknown stem '{stem}'. Choose one of: {', '.join(STEMS)}")
+    # PyTorch and TensorFlow can each bring their own copy of the OpenMP runtime.
+    # On some Windows and Mac setups loading both aborts with "OMP: Error #15";
+    # this tells OpenMP to carry on instead.
+    import os
+
+    os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
     try:
         import torch
         from demucs.apply import apply_model

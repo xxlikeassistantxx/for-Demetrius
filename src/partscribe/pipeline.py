@@ -101,14 +101,24 @@ def run(audio_path: Path | str, out_dir: Path | str, opts: Options,
         res.warnings.append(f"{inst.name} plays one note at a time, so --chords was ignored.")
         polyphonic = False
 
+    # 0. Formats like M4A need decoding first on computers without ffmpeg.
+    from .audio_io import ensure_readable
+
+    try:
+        readable = ensure_readable(audio_path, out_dir)
+    except Exception:
+        raise RuntimeError("partscribe can't read that file. Use an audio file such as "
+                           "MP3, WAV, FLAC, OGG or M4A.")
+    decoded = readable if readable != audio_path else None
+
     # 1. Optional: isolate one part of the mix.
-    source = audio_path
+    source = readable
     if opts.stem:
         from .separate import separate
 
         stem_path = out_dir / f"{_slug(audio_path.stem)}.{opts.stem}.wav"
         step("separate", f"Separating the '{opts.stem}' track with Demucs (this can take a few minutes)...")
-        source = separate(audio_path, opts.stem, stem_path,
+        source = separate(readable, opts.stem, stem_path,
                           model_name=opts.demucs_model, device=opts.device)
         if opts.keep_stem:
             res.files["stem"] = stem_path
@@ -139,7 +149,9 @@ def run(audio_path: Path | str, out_dir: Path | str, opts: Options,
 
     # 4. Seconds -> beats -> grid.
     step("beats", "Finding the beat...")
-    beats = track_beats(audio_path, notes, opts.bpm)
+    beats = track_beats(readable, notes, opts.bpm)
+    if decoded is not None:
+        decoded.unlink(missing_ok=True)
     from .timing import notes_to_beats, tempo_of
 
     bpm = opts.bpm or tempo_of(beats)

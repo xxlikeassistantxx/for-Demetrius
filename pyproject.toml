@@ -27,12 +27,15 @@ dependencies = [
     "verovio>=4.0",
     "librosa>=0.10",
     "soundfile>=0.12",
+    # Reads M4A/AAC/Opus and other formats without needing ffmpeg installed.
+    "av>=12",
     # TensorFlow 2.14/2.15 (pulled in by basic-pitch) crashes on NumPy 2.
     "numpy>=1.23,<2",
     # resampy (a basic-pitch dependency) still imports pkg_resources, removed in setuptools 81.
     "setuptools<81",
     # the app
-    "fastapi>=0.110",
+    # 0.115+ brings a Starlette that serves audio in byte ranges, which Safari needs.
+    "fastapi>=0.115",
     "uvicorn>=0.27",
     "python-multipart>=0.0.9",
 ]

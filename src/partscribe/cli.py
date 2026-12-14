@@ -76,8 +76,19 @@ def list_instruments() -> None:
         print(f"{inst.key:<13} {rng:<18} {inst.max_voices}")
 
 
+def _safe_console() -> None:
+    """Never crash on printing: a Windows console using an old code page can't show
+    characters like the flat in "Clarinet in B♭" or a folder named in Cyrillic."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(errors="replace")
+        except (AttributeError, ValueError):
+            pass
+
+
 def app_main(argv: list[str] | None = None) -> int:
     """`partscribe app`: start the app and open it in the browser."""
+    _safe_console()
     p = argparse.ArgumentParser(prog="partscribe app", description="Open the partscribe app in your browser.")
     p.add_argument("--port", type=int, default=int(os.environ.get("PORT", 7860)))
     p.add_argument("--host", default=None, help="default 127.0.0.1 (0.0.0.0 with --public)")
@@ -101,6 +112,7 @@ def app_main(argv: list[str] | None = None) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    _safe_console()
     argv = sys.argv[1:] if argv is None else argv
     if argv and argv[0] == "app":
         return app_main(argv[1:])

@@ -18,15 +18,10 @@
   }
 </style></head>
 <body>
-<div class="bar"><button onclick="window.print()">Print or save as PDF</button>
+<div class="bar"><button id="print-btn" type="button">Print or save as PDF</button>
 <span>To get a PDF file, choose <b>Save as PDF</b> as the printer.</span></div>
 <div class="pages">
 {{PAGES}}
 </div>
-<script>
-  // Open the print dialog once every page has loaded.
-  const imgs = [...document.images];
-  Promise.all(imgs.map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; })))
-    .then(() => setTimeout(() => window.print(), 300));
-</script>
+<script src="/static/print.js"></script>
 </body></html>

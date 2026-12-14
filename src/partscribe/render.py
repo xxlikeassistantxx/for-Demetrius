@@ -31,7 +31,9 @@ def _render_svg_here(musicxml: Path, out_prefix: Path) -> list[Path]:
 
     tk = verovio.toolkit()
     tk.setOptions(_VEROVIO_OPTIONS)
-    if not tk.loadFile(str(musicxml)):
+    # loadData, not loadFile: Verovio's C++ file opening can't handle non-ASCII
+    # paths on Windows (e.g. a user folder named in Cyrillic or Chinese).
+    if not tk.loadData(Path(musicxml).read_text(encoding="utf-8")):
         raise RuntimeError(f"Verovio could not read {musicxml}")
     paths = []
     for page in range(1, tk.getPageCount() + 1):
@@ -43,10 +45,16 @@ def _render_svg_here(musicxml: Path, out_prefix: Path) -> list[Path]:
 
 def render_svg(musicxml: Path, out_prefix: Path) -> list[Path]:
     """Render every page of a MusicXML file to SVG. Returns the page files."""
+    # Talk to the child in UTF-8 whatever the system code page is, so folder
+    # names in any language survive the round trip.
+    env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUTF8="1")
     proc = subprocess.run(
         [sys.executable, "-m", "partscribe.render", str(musicxml), str(out_prefix)],
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
+        env=env,
     )
     if proc.returncode != 0:
         raise RuntimeError(f"SVG rendering failed:\n{proc.stderr.strip()[-2000:]}")
@@ -90,7 +98,7 @@ def render_pdf(musicxml: Path, pdf_path: Path) -> Path:
     if sys.platform.startswith("linux") and not env.get("DISPLAY"):
         env.setdefault("QT_QPA_PLATFORM", "offscreen")
     proc = subprocess.run([exe, "-o", str(pdf_path), str(musicxml)],
-                          capture_output=True, text=True, env=env)
+                          capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
     if not pdf_path.exists():
         raise RuntimeError(f"MuseScore couldn't make the PDF:\n{proc.stderr.strip()[-2000:]}")
     return pdf_path
